@@ -1,0 +1,108 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-assoc-9411-hnd-cohep
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.hndcohepindustryrulecatalog.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-assoc-9411-hnd-cohep")
+  (:iri-base "https://itonami.cloud/ns/hnd-cohep-industry-rule-catalog#")
+
+  (class :hnd-cohep-industry-rule-catalog/RegulatoryRule
+    (:extends [:kotoba/Resource])
+    (:implements [:hnd-cohep-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :hnd-cohep-industry-rule-catalog/entityId)
+    (:required [:hnd-cohep-industry-rule-catalog/entityId :hnd-cohep-industry-rule-catalog/ruleCode :hnd-cohep-industry-rule-catalog/ruleTitle :hnd-cohep-industry-rule-catalog/ruleCategory :hnd-cohep-industry-rule-catalog/effectiveDate :hnd-cohep-industry-rule-catalog/revisionCount :hnd-cohep-industry-rule-catalog/isEnforced])
+    (:invariant "A RegulatoryRule must have a non-empty ruleCode and effectiveDate before it can impose obligations.")
+    (:meaning "governing"))
+
+  (class :hnd-cohep-industry-rule-catalog/MemberOrganization
+    (:extends [:kotoba/Resource])
+    (:implements [:hnd-cohep-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :hnd-cohep-industry-rule-catalog/entityId)
+    (:required [:hnd-cohep-industry-rule-catalog/entityId :hnd-cohep-industry-rule-catalog/organizationName :hnd-cohep-industry-rule-catalog/membershipTier :hnd-cohep-industry-rule-catalog/registrationDate :hnd-cohep-industry-rule-catalog/annualDues :hnd-cohep-industry-rule-catalog/isActive])
+    (:invariant "A MemberOrganization cannot have active obligations if isActive is false.")
+    (:meaning "subject"))
+
+  (class :hnd-cohep-industry-rule-catalog/ComplianceObligation
+    (:extends [:kotoba/Resource])
+    (:implements [:hnd-cohep-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :hnd-cohep-industry-rule-catalog/entityId)
+    (:required [:hnd-cohep-industry-rule-catalog/entityId :hnd-cohep-industry-rule-catalog/obligationDescription :hnd-cohep-industry-rule-catalog/deadline :hnd-cohep-industry-rule-catalog/penaltyAmount :hnd-cohep-industry-rule-catalog/isFulfilled :hnd-cohep-industry-rule-catalog/verificationDate])
+    (:invariant "A ComplianceObligation must be linked to exactly one RegulatoryRule and at least one MemberOrganization.")
+    (:meaning "obligation"))
+
+  (class :hnd-cohep-industry-rule-catalog/MunicipalityRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:hnd-cohep-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :hnd-cohep-industry-rule-catalog/entityId)
+    (:required [:hnd-cohep-industry-rule-catalog/entityId :hnd-cohep-industry-rule-catalog/municipalityName :hnd-cohep-industry-rule-catalog/departmentName :hnd-cohep-industry-rule-catalog/memberCount :hnd-cohep-industry-rule-catalog/lastVerifiedDate :hnd-cohep-industry-rule-catalog/hasGap])
+    (:invariant "A MunicipalityRecord with hasGap=true must not have memberCount greater than zero.")
+    (:meaning "geographic-context"))
+
+  (class :hnd-cohep-industry-rule-catalog/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:hnd-cohep-industry-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :hnd-cohep-industry-rule-catalog/entityId)
+    (:required [:hnd-cohep-industry-rule-catalog/entityId :hnd-cohep-industry-rule-catalog/actionDescription :hnd-cohep-industry-rule-catalog/actorId :hnd-cohep-industry-rule-catalog/timestamp :hnd-cohep-industry-rule-catalog/isVerified :hnd-cohep-industry-rule-catalog/sourceUrl])
+    (:invariant "An AuditLedgerEntry must have a sourceUrl and timestamp; isVerified cannot be true without a verificationDate on the related obligation or m")
+    (:meaning "provenance"))
+
+  (relation :hnd-cohep-industry-rule-catalog/ruleImposesObligation
+    (:from :hnd-cohep-industry-rule-catalog/RegulatoryRule)
+    (:to :hnd-cohep-industry-rule-catalog/ComplianceObligation)
+    (:foreign-key :hnd-cohep-industry-rule-catalog/entityId))
+
+  (relation :hnd-cohep-industry-rule-catalog/memberSubjectToObligation
+    (:from :hnd-cohep-industry-rule-catalog/MemberOrganization)
+    (:to :hnd-cohep-industry-rule-catalog/ComplianceObligation)
+    (:foreign-key :hnd-cohep-industry-rule-catalog/entityId))
+
+  (relation :hnd-cohep-industry-rule-catalog/memberOperatesInMunicipality
+    (:from :hnd-cohep-industry-rule-catalog/MemberOrganization)
+    (:to :hnd-cohep-industry-rule-catalog/MunicipalityRecord)
+    (:foreign-key :hnd-cohep-industry-rule-catalog/entityId))
+
+  (relation :hnd-cohep-industry-rule-catalog/auditLedgerTracksRule
+    (:from :hnd-cohep-industry-rule-catalog/AuditLedgerEntry)
+    (:to :hnd-cohep-industry-rule-catalog/RegulatoryRule)
+    (:foreign-key :hnd-cohep-industry-rule-catalog/entityId))
+
+  (relation :hnd-cohep-industry-rule-catalog/municipalityHasMemberCount
+    (:from :hnd-cohep-industry-rule-catalog/MunicipalityRecord)
+    (:to :hnd-cohep-industry-rule-catalog/AuditLedgerEntry)
+    (:foreign-key :hnd-cohep-industry-rule-catalog/entityId))
+
+  (action :hnd-cohep-industry-rule-catalog/publish-regulatory-rule
+    (:target :hnd-cohep-industry-rule-catalog/RegulatoryRule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Publishes a new COHEP self-regulatory rule into the catalog with effective date and category."))
+
+  (action :hnd-cohep-industry-rule-catalog/register-member-organization
+    (:target :hnd-cohep-industry-rule-catalog/MemberOrganization)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Registers a new private-sector entity as a COHEP member with tier and dues information."))
+
+  (action :hnd-cohep-industry-rule-catalog/fulfill-compliance-obligation
+    (:target :hnd-cohep-industry-rule-catalog/ComplianceObligation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a compliance obligation as fulfilled and records the verification date."))
+
+  (action :hnd-cohep-industry-rule-catalog/verify-municipality-facts
+    (:target :hnd-cohep-industry-rule-catalog/MunicipalityRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Triggers re-verification of municipality-axis facts for a Honduran municipality record."))
+
+  (action :hnd-cohep-industry-rule-catalog/append-audit-ledger-entry
+    (:target :hnd-cohep-industry-rule-catalog/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends an immutable audit entry documenting a catalog change or verification event."))
+
+)
